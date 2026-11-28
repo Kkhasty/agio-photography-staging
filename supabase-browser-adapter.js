@@ -15,7 +15,21 @@ async function agioSupabaseApi(action,payload={}){
    return {ok:true,token:data.session.access_token,user:{id:p.user_id,name:p.full_name,email:data.user.email,role:AGIO_ROLE_LABELS[p.role]||'Staff',photographerId:p.photographer_id||''}};
   }
   if(action==='logout'){const {error}=await agioSupabase.auth.signOut();if(error)throw error;return {ok:true};}
-  if(action==='createBooking'){const {data,error}=await agioSupabase.functions.invoke('create-booking',{body:{record:payload.record||{}}});if(error)throw error;return data;}
+
+if(action==='createBooking'){
+ const {data,error}=await agioSupabase.functions.invoke('create-booking',{body:{record:payload.record||{}}});
+ if(error){
+  let detail=error.message||'Booking request failed.';
+  if(error.context instanceof Response){
+   const response=error.context.clone();
+   const body=await response.text();
+   detail+=` [HTTP ${response.status}] ${body}`;
+  }
+  throw new Error(detail);
+ }
+ return data;
+}
+  
   if(action==='listStaff'){
    const {data,error}=await agioSupabase.functions.invoke('admin-staff',{method:'GET'});if(error)throw error;
    return {ok:true,records:(data?.records||[]).map(p=>({id:p.user_id,name:p.full_name,email:p.email,role:AGIO_ROLE_LABELS[p.role]||p.role,active:p.active,photographerId:p.photographer_id||''}))};
